@@ -1,17 +1,37 @@
-name: Build
-on: [push, workflow_dispatch]
+name: Build mod
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
-      - run: chmod +x gradlew && ./gradlew build
-        working-directory: arnisgps-v1_4-update/arnisgps
-      - uses: actions/upload-artifact@v4
+          java-version: '17'
+
+      # Trouve le dossier qui contient gradlew (plus besoin de modifier ce fichier quand le nom du dossier change).
+      # S'il y en a plusieurs, on prend le nom le plus "récent" (ex. v1_4_3 avant v1_4).
+      - name: Trouver le projet
+        id: find
+        run: |
+          GRADLEW=$(find . -name gradlew -not -path './.git/*' | sort -V | tail -n 1)
+          if [ -z "$GRADLEW" ]; then echo "gradlew introuvable dans le dépôt"; exit 1; fi
+          echo "Projet : $(dirname "$GRADLEW")"
+          echo "dir=$(dirname "$GRADLEW")" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        working-directory: ${{ steps.find.outputs.dir }}
+        run: chmod +x gradlew && ./gradlew build --no-daemon
+
+      - name: Jar du mod
+        uses: actions/upload-artifact@v4
         with:
-          name: mod-jar
-          path: arnisgps-v1_4-update/arnisgps/build/libs/*.jar
+          name: arnisgps-jar
+          path: ${{ steps.find.outputs.dir }}/build/libs/*.jar
